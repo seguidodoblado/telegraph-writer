@@ -19,12 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # La aplicación y sus tests usan los paquetes de Debian/Ubuntu (PyGObject);
-      # el entorno virtual los ve con --system-site-packages y solo añade pytest y ruff.
+      # La aplicación y sus tests usan los paquetes de Debian/Ubuntu (PyGObject); el entorno virtual los ve con
+      # --system-site-packages y solo añade pytest y ruff. tests/test_gui.py lanza tests/gui en otro proceso con
+      # este mismo Python, su propio servidor X (xvfb-run/xauth) y su propio bus D-Bus (dbus-run-session).
       - name: Dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-venv python3-gi gir1.2-gtk-4.0 gettext xvfb
+          sudo apt-get install -y python3-venv python3-gi gir1.2-gtk-4.0 gettext xvfb xauth dbus-daemon \
+            adwaita-icon-theme
 
       - name: Herramientas de desarrollo
         run: |
@@ -38,8 +40,11 @@ jobs:
       - name: Compilar las traducciones
         run: sh i18n-compile.sh
 
-      # Algunas pruebas crean widgets de GTK, que necesitan una pantalla
+      # Algunas pruebas crean widgets de GTK, que necesitan una pantalla; aquí (a diferencia de local) que
+      # falten las herramientas o GTK para tests/gui es un fallo, no una omisión.
       - name: pytest
+        env:
+          TELEGRAPH_WRITER_REQUIRE_GUI: "1"
         run: xvfb-run -a .venv/bin/pytest -q -rs
 
   deb:
